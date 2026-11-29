@@ -17,7 +17,15 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-router",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Murwaj to access selected photos so you can attach them to product requests.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "web": {
       "bundler": "metro"
