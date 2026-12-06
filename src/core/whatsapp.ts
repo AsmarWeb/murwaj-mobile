@@ -16,7 +16,10 @@ export function buildWhatsAppUrl(number: string, message: string): string | null
  * international format required by the WhatsApp checkout API.
  */
 export function normalizeUaePhoneNumber(value: string): string | null {
-  const compact = value.trim().replace(/[\s()-]/g, '');
+  const asciiDigits = value.replace(/[٠-٩]/g, (digit) =>
+    String(digit.charCodeAt(0) - '٠'.charCodeAt(0)),
+  );
+  const compact = asciiDigits.trim().replace(/[\s()-]/g, '');
   let digits: string;
 
   if (compact.startsWith('+971')) {

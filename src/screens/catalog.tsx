@@ -1,7 +1,7 @@
 import { usePublicQuery } from '../use-public-query';
 import { resolveMediaUrl } from '../core/api';
 import React, { useRef, useState } from 'react';
-import { FlatList, Image, Modal, PanResponder, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, FlatList, Image, Linking, Modal, PanResponder, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useApp } from '../session-context';
@@ -634,6 +634,361 @@ function ProductCard({
   );
 }
 
+
+type ReportKind = 'listings' | 'shops';
+type ReportReason =
+  | 'scam'
+  | 'counterfeit'
+  | 'prohibited'
+  | 'misleading'
+  | 'inappropriate'
+  | 'other';
+
+const reportReasons: { value: ReportReason; ar: string; en: string }[] = [
+  { value: 'scam', ar: 'احتيال أو نصب', en: 'Scam or fraud' },
+  { value: 'counterfeit', ar: 'منتج مقلّد', en: 'Counterfeit product' },
+  { value: 'prohibited', ar: 'منتج محظور', en: 'Prohibited item' },
+  { value: 'misleading', ar: 'معلومات مضللة', en: 'Misleading information' },
+  { value: 'inappropriate', ar: 'محتوى غير لائق', en: 'Inappropriate content' },
+  { value: 'other', ar: 'سبب آخر', en: 'Other' },
+];
+
+function ReportAction({
+  kind,
+  contentId,
+  onSignIn,
+}: {
+  kind: ReportKind;
+  contentId: number;
+  onSignIn: () => void;
+}) {
+  const { api, locale, session } = useApp();
+  const t = useText();
+  const [visible, setVisible] = useState(false);
+  const [reason, setReason] = useState<ReportReason>('other');
+  const [details, setDetails] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  const isArabic = locale === 'ar';
+  const isProduct = kind === 'listings';
+
+  function open() {
+    if (!session) {
+      Alert.alert(
+        t('تسجيل الدخول مطلوب', 'Sign in required'),
+        t('سجّل الدخول أولاً حتى تتمكن من إرسال بلاغ.', 'Please sign in before submitting a report.'),
+        [
+          { text: t('إلغاء', 'Cancel'), style: 'cancel' },
+          { text: t('تسجيل الدخول', 'Sign in'), onPress: onSignIn },
+        ],
+      );
+      return;
+    }
+
+    setFormError('');
+    setVisible(true);
+  }
+
+  function close() {
+    if (!submitting) setVisible(false);
+  }
+
+  async function submit() {
+    if (!session) {
+      close();
+      onSignIn();
+      return;
+    }
+
+    const cleanDetails = details.trim();
+    if (!Number.isSafeInteger(contentId) || contentId < 1) {
+      setFormError(t('تعذّر تحديد المحتوى.', 'Could not identify this content.'));
+      return;
+    }
+    if (cleanDetails.length < 10) {
+      setFormError(t('اكتب تفاصيل لا تقل عن 10 أحرف.', 'Please enter at least 10 characters.'));
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError('');
+
+    try {
+      await api.request<{ message?: string }>(
+        `/reports/${kind}/${contentId}`,
+        session.token,
+        locale,
+        {
+          method: 'POST',
+          body: { reason, details: cleanDetails },
+        },
+      );
+
+      setVisible(false);
+      setDetails('');
+      setReason('other');
+      Alert.alert(
+        t('تم إرسال البلاغ', 'Report submitted'),
+        t(
+          'شكراً لمساعدتنا في الحفاظ على مجتمع مُروَّج.كم آمناً.',
+          'Thank you for helping keep the murwaj.com community safe.',
+        ),
+      );
+    } catch (error) {
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : t('تعذّر إرسال البلاغ. حاول مرة أخرى.', 'Could not submit the report. Please try again.'),
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={isProduct ? t('الإبلاغ عن المنتج', 'Report this product') : t('الإبلاغ عن المتجر', 'Report this store')}
+        onPress={open}
+        style={{
+          alignSelf: isArabic ? 'flex-end' : 'flex-start',
+          paddingHorizontal: 13,
+          paddingVertical: 9,
+          borderRadius: 13,
+          borderWidth: 1,
+          borderColor: colors.line,
+          backgroundColor: colors.white,
+        }}
+      >
+        <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '800' }}>
+          {t('⚑ الإبلاغ عن المحتوى', '⚑ Report content')}
+        </Text>
+      </Pressable>
+
+      <Modal
+        visible={visible}
+        transparent
+        animationType="fade"
+        onRequestClose={close}
+      >
+        <View
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            padding: 18,
+            backgroundColor: 'rgba(15, 18, 23, 0.62)',
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('إغلاق', 'Close')}
+            onPress={close}
+            style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
+          />
+
+          <View
+            style={{
+              maxHeight: '90%',
+              borderRadius: 23,
+              padding: 19,
+              backgroundColor: colors.white,
+              gap: 14,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: isArabic ? 'row-reverse' : 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Text style={{ color: colors.ink, fontSize: 18, fontWeight: '900' }}>
+                {isProduct ? t('الإبلاغ عن منتج', 'Report a product') : t('الإبلاغ عن متجر', 'Report a store')}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('إغلاق', 'Close')}
+                onPress={close}
+                disabled={submitting}
+                hitSlop={10}
+                style={{ padding: 5 }}
+              >
+                <Text style={{ color: colors.muted, fontSize: 23, fontWeight: '700' }}>×</Text>
+              </Pressable>
+            </View>
+
+            <Text
+              style={{
+                color: colors.muted,
+                fontSize: 12,
+                lineHeight: 19,
+                textAlign: isArabic ? 'right' : 'left',
+                writingDirection: isArabic ? 'rtl' : 'ltr',
+              }}
+            >
+              {t(
+                'اختر سبب البلاغ واشرح المشكلة. سيراجع فريق مُروَّج.كم البلاغ قبل اتخاذ أي إجراء.',
+                'Choose a reason and describe the issue. The Murwaj team will review it before taking action.',
+              )}
+            </Text>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ gap: 13, paddingBottom: 4 }}
+            >
+              <Text
+                style={{
+                  color: colors.ink,
+                  fontSize: 13,
+                  fontWeight: '800',
+                  textAlign: isArabic ? 'right' : 'left',
+                }}
+              >
+                {t('سبب البلاغ', 'Reason for report')}
+              </Text>
+
+              <View style={{ flexDirection: isArabic ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8 }}>
+                {reportReasons.map((item) => {
+                  const selected = reason === item.value;
+                  return (
+                    <Pressable
+                      key={item.value}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => setReason(item.value)}
+                      style={{
+                        borderRadius: 12,
+                        paddingHorizontal: 11,
+                        paddingVertical: 9,
+                        borderWidth: 1,
+                        borderColor: selected ? colors.primary : colors.line,
+                        backgroundColor: selected ? colors.primarySoft : colors.white,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: selected ? colors.primary : colors.ink,
+                          fontSize: 12,
+                          fontWeight: selected ? '900' : '700',
+                        }}
+                      >
+                        {isArabic ? item.ar : item.en}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text
+                style={{
+                  color: colors.ink,
+                  fontSize: 13,
+                  fontWeight: '800',
+                  textAlign: isArabic ? 'right' : 'left',
+                }}
+              >
+                {t('التفاصيل', 'Details')}
+              </Text>
+
+              <TextInput
+                value={details}
+                onChangeText={(value) => {
+                  setDetails(value);
+                  if (formError) setFormError('');
+                }}
+                editable={!submitting}
+                multiline
+                maxLength={2000}
+                textAlignVertical="top"
+                placeholder={t('اشرح سبب الإبلاغ بالتفصيل...', 'Describe the issue in detail...')}
+                placeholderTextColor={colors.muted}
+                accessibilityLabel={t('تفاصيل البلاغ', 'Report details')}
+                style={{
+                  minHeight: 112,
+                  maxHeight: 175,
+                  borderWidth: 1,
+                  borderColor: formError ? '#C94B3D' : colors.line,
+                  borderRadius: 13,
+                  padding: 12,
+                  color: colors.ink,
+                  backgroundColor: colors.paper,
+                  fontSize: 13,
+                  lineHeight: 20,
+                  textAlign: isArabic ? 'right' : 'left',
+                  writingDirection: isArabic ? 'rtl' : 'ltr',
+                }}
+              />
+
+              <Text style={{ color: colors.muted, fontSize: 10, textAlign: isArabic ? 'left' : 'right' }}>
+                {details.length}/2000
+              </Text>
+
+              {!!formError && (
+                <Text
+                  accessibilityRole="alert"
+                  style={{
+                    color: '#B54735',
+                    fontSize: 12,
+                    lineHeight: 18,
+                    textAlign: isArabic ? 'right' : 'left',
+                  }}
+                >
+                  {formError}
+                </Text>
+              )}
+
+              <View style={{ flexDirection: isArabic ? 'row-reverse' : 'row', gap: 9 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={submitting}
+                  onPress={close}
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingVertical: 13,
+                    borderRadius: 13,
+                    backgroundColor: colors.paper,
+                    opacity: submitting ? 0.5 : 1,
+                  }}
+                >
+                  <Text style={{ color: colors.ink, fontSize: 13, fontWeight: '800' }}>
+                    {t('إلغاء', 'Cancel')}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: submitting || details.trim().length < 10 }}
+                  disabled={submitting || details.trim().length < 10}
+                  onPress={() => void submit()}
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingVertical: 13,
+                    borderRadius: 13,
+                    backgroundColor: colors.primary,
+                    opacity: submitting || details.trim().length < 10 ? 0.5 : 1,
+                  }}
+                >
+                  <Text style={{ color: colors.white, fontSize: 13, fontWeight: '900' }}>
+                    {submitting ? t('جارٍ الإرسال...', 'Submitting...') : t('إرسال البلاغ', 'Submit report')}
+                  </Text>
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+
 export function ProductScreen({ slug, nav }: { slug: string; nav: Nav }) {
   const { api, locale, session, checked } = useApp();
   const t = useText();
@@ -820,6 +1175,7 @@ export function ProductScreen({ slug, nav }: { slug: string; nav: Nav }) {
           {!product && !busy && <Button label={t('إعادة المحاولة', 'Retry')} onPress={retry} />}
           {product && (
             <>
+              <ReportAction kind="listings" contentId={product.id} onSignIn={nav.account} />
               <View style={{ gap: 7 }}>
                 <Txt title>{locale === 'ar' ? product.title_ar || product.title : product.title}</Txt>
                 <View style={{ flexDirection: locale === 'ar' ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
@@ -1193,6 +1549,23 @@ export function ShopScreen({ slug, nav }: { slug: string; nav: Nav }) {
     ? locale === 'ar' ? shop.name_ar || shop.name : shop.name
     : '';
   const previewProducts = shop?.listings ?? [];
+  const paymentUrl = shop?.external_payment_url?.trim();
+
+  async function openSellerPaymentPage() {
+    if (!paymentUrl || !/^https:\/\/\S+$/i.test(paymentUrl)) return;
+
+    try {
+      await Linking.openURL(paymentUrl);
+    } catch {
+      Alert.alert(
+        t('تعذّر فتح رابط الدفع', 'Could not open the payment link'),
+        t(
+          'يرجى المحاولة مرة أخرى أو التواصل مع التاجر.',
+          'Please try again or contact the seller.',
+        ),
+      );
+    }
+  }
 
   return (
     <View style={{ gap: 17 }}>
@@ -1271,6 +1644,31 @@ export function ShopScreen({ slug, nav }: { slug: string; nav: Nav }) {
                 label={t('تصفّح جميع منتجات المتجر', 'Browse all store products')}
                 onPress={() => nav.shop(`list:${slug}`)}
               />
+              <ReportAction kind="shops" contentId={shop.id} onSignIn={nav.account} />
+              {!!paymentUrl && (
+                <View style={{ gap: 7 }}>
+                  <Button
+                    label={t('الدفع مباشرة لدى التاجر', 'Pay seller directly')}
+                    onPress={() => {
+                      void openSellerPaymentPage();
+                    }}
+                  />
+                  <Text
+                    style={{
+                      color: colors.muted,
+                      fontSize: 11,
+                      lineHeight: 18,
+                      textAlign: locale === 'ar' ? 'right' : 'left',
+                      writingDirection: locale === 'ar' ? 'rtl' : 'ltr',
+                    }}
+                  >
+                    {t(
+                      'ستنتقل إلى صفحة دفع خارج مُروَّج.كم، ويتم الدفع مباشرةً للتاجر.',
+                      'You will continue to an external payment page and pay the seller directly, outside Murwaj.',
+                    )}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
 

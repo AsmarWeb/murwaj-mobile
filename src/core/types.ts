@@ -31,6 +31,7 @@ export type Shop = {
   banner_url?: string | null;
   verified?: boolean;
   whatsapp_enabled?: boolean;
+  external_payment_url?: string | null;
   listings?: Product[];
 };
 export type Product = {
