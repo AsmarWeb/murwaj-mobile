@@ -58,12 +58,7 @@ export function HomeScreen() {
   );
   const hasPublishedBanner = sections.some((section) => section.type === 'banner');
   const products = latestProducts?.data ?? [];
-  const now = new Date();
-  const isWhiteFridaySeason =
-    now.getFullYear() === 2026 &&
-    now.getMonth() === 10 &&
-    now.getDate() >= 22 &&
-    now.getDate() <= 30;
+  const showMarketplaceHero = !busy && !hasPublishedBanner;
 
   return (
     <ScrollView
@@ -103,7 +98,7 @@ export function HomeScreen() {
 
       <HomeDiscoveryShortcuts />
 
-      {isWhiteFridaySeason && !hasPublishedBanner && <WhiteFridayCampaign />}
+      {showMarketplaceHero && <MarketplaceHero />}
 
       {busy && <Busy />}
       {!!error && (
@@ -117,7 +112,7 @@ export function HomeScreen() {
         </View>
       )}
 
-      {!busy && !error && !hasVisibleHomeContent && !isWhiteFridaySeason && (
+      {!busy && !error && !hasVisibleHomeContent && !showMarketplaceHero && (
         <View style={[styles.card, { alignItems: 'center', paddingVertical: 28 }]}> 
           <View style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: '#FFFFFF', fontSize: 25, fontWeight: '900' }}>م</Text>
@@ -348,38 +343,63 @@ function HomeDiscoveryShortcuts() {
   );
 }
 
-function WhiteFridayCampaign() {
+function MarketplaceHero() {
   const { locale } = useApp();
   const t = useText();
   const isArabic = locale === 'ar';
 
+  const features = [
+    { ar: 'متاجر متنوعة', en: 'Stores to discover' },
+    { ar: 'منتجات متعددة', en: 'Products to explore' },
+    { ar: 'تواصل مباشر', en: 'Direct seller contact' },
+  ];
+
   return (
     <View
-      accessibilityLabel={t('حملة الجمعة البيضاء', 'White Friday campaign')}
+      accessibilityLabel={t(
+        'مُروَّج.كم: اكتشف المتاجر والمنتجات وتواصل مباشرة مع البائعين',
+        'Murwaj: discover stores, explore products and connect directly with sellers',
+      )}
       style={{
-        minHeight: 238,
+        minHeight: 278,
         padding: 22,
         borderRadius: 27,
         overflow: 'hidden',
         justifyContent: 'space-between',
         backgroundColor: '#191512',
         borderWidth: 1,
-        borderColor: '#332821',
+        borderColor: '#3A2A21',
+        gap: 22,
       }}
     >
       <View
         pointerEvents="none"
         style={{
           position: 'absolute',
-          width: 210,
-          height: 210,
-          borderRadius: 105,
-          right: isArabic ? undefined : -70,
-          left: isArabic ? -70 : undefined,
-          top: -92,
-          backgroundColor: 'rgba(255,85,23,0.24)',
+          width: 230,
+          height: 230,
+          borderRadius: 115,
+          right: isArabic ? undefined : -105,
+          left: isArabic ? -105 : undefined,
+          top: -112,
+          backgroundColor: 'rgba(255,85,23,0.22)',
         }}
       />
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          width: 145,
+          height: 145,
+          borderRadius: 73,
+          right: isArabic ? undefined : -58,
+          left: isArabic ? -58 : undefined,
+          bottom: -82,
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.13)',
+        }}
+      />
+
       <View style={{ gap: 14 }}>
         <View
           style={{
@@ -387,71 +407,115 @@ function WhiteFridayCampaign() {
             borderRadius: 30,
             backgroundColor: colors.primary,
             paddingHorizontal: 13,
-            paddingVertical: 7,
+            paddingVertical: 8,
           }}
         >
-          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900', letterSpacing: 1 }}>
-            WHITE FRIDAY · 2026
+          <Text
+            style={{
+              color: '#FFFFFF',
+              fontSize: 10,
+              fontWeight: '900',
+              letterSpacing: 0.5,
+            }}
+          >
+            {t('اكتشف • تواصل • تسوّق', 'DISCOVER • CONNECT • SHOP')}
           </Text>
         </View>
+
         <Text
           style={{
             color: '#FFFFFF',
-            fontSize: 29,
+            fontSize: 28,
             lineHeight: 39,
             fontWeight: '900',
             textAlign: isArabic ? 'right' : 'left',
             writingDirection: isArabic ? 'rtl' : 'ltr',
           }}
         >
-          {isArabic ? 'الجمعة البيضاء\nبذوق مُروَّج' : 'WHITE FRIDAY\nTHE MURWAJ EDIT'}
+          {t(
+            'اكتشف متاجر جديدة، واعثر على ما تحب.',
+            'Discover new stores. Find what you love.',
+          )}
         </Text>
+
         <Text
           style={{
             color: '#E2D9D2',
-            fontSize: 14,
-            lineHeight: 23,
+            fontSize: 13,
+            lineHeight: 22,
             textAlign: isArabic ? 'right' : 'left',
             writingDirection: isArabic ? 'rtl' : 'ltr',
           }}
         >
-          {isArabic
-            ? 'اكتشف المنتجات والمتاجر واختيارات الموسم في تجربة تسوّق واحدة.'
-            : 'Discover products, independent stores and seasonal finds in one place.'}
+          {t(
+            'تصفّح منتجات متنوعة، وتواصل مباشرة مع البائع — خيارات أكثر لاكتشافها في مكان واحد.',
+            'Explore a variety of products and connect directly with sellers — more to discover, all in one place.',
+          )}
         </Text>
-      </View>
-      <View
-        style={{
-          marginTop: 20,
-          paddingTop: 14,
-          borderTopWidth: 1,
-          borderTopColor: 'rgba(255,255,255,0.16)',
-          flexDirection: isArabic ? 'row-reverse' : 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>
-          {isArabic ? 'اكتشف عروض الموسم' : 'Explore the season'}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/search')}
+
+        <View
           style={{
-            minHeight: 39,
-            paddingHorizontal: 17,
-            borderRadius: 13,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: colors.primary,
+            flexDirection: isArabic ? 'row-reverse' : 'row',
+            flexWrap: 'wrap',
+            gap: 8,
           }}
         >
-          <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
-            {isArabic ? 'تسوّق الآن' : 'Shop now'}
-          </Text>
-        </Pressable>
+          {features.map((feature) => (
+            <View
+              key={feature.en}
+              style={{
+                flexDirection: isArabic ? 'row-reverse' : 'row',
+                alignItems: 'center',
+                gap: 7,
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+                borderRadius: 20,
+                backgroundColor: 'rgba(255,255,255,0.08)',
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.10)',
+              }}
+            >
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: colors.primary,
+                }}
+              />
+              <Text style={{ color: '#F5EDE7', fontSize: 10, fontWeight: '700' }}>
+                {t(feature.ar, feature.en)}
+              </Text>
+            </View>
+          ))}
+        </View>
       </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('ابدأ الاستكشاف', 'Start exploring')}
+        onPress={() => router.push('/search')}
+        style={({ pressed }) => ({
+          minHeight: 47,
+          alignSelf: isArabic ? 'flex-end' : 'flex-start',
+          paddingHorizontal: 18,
+          borderRadius: 14,
+          flexDirection: isArabic ? 'row-reverse' : 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 10,
+          backgroundColor: colors.primary,
+          opacity: pressed ? 0.88 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+        })}
+      >
+        <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>
+          {t('ابدأ الاستكشاف', 'Start exploring')}
+        </Text>
+        <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '900' }}>
+          {isArabic ? '←' : '→'}
+        </Text>
+      </Pressable>
     </View>
   );
 }
