@@ -3,9 +3,20 @@ import { useFocusEffect } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useApp } from '../session-context';
-import { Button, Busy, ErrorText, Money, Photo, styles, Txt, useText, colors } from '../components/ui';
+import {
+  Button,
+  Busy,
+  ErrorText,
+  Money,
+  Photo,
+  styles,
+  Txt,
+  useText,
+  colors,
+} from '../components/ui';
 import type { Cart, CartItem, Order, Page, Shop } from '../core/types';
 import { httpsUrl } from '../core/api';
+import { isSupportedWhatsAppShippingMethod } from '../core/whatsapp';
 export function NeedAccount({ account }: { account: () => void }) {
   const t = useText();
   return (
@@ -20,11 +31,13 @@ export function NeedAccount({ account }: { account: () => void }) {
 }
 
 export function CartScreen({
-  checkout,
+  whatsappCheckout,
+  recoverCheckout,
   product,
   discover,
 }: {
-  checkout: (shop?: number) => void;
+  whatsappCheckout: (shop: number) => void;
+  recoverCheckout: () => void;
   product: (slug: string) => void;
   discover: () => void;
 }) {
@@ -60,16 +73,12 @@ export function CartScreen({
       return () => {
         active = false;
       };
-    // `reload` intentionally retriggers this focus effect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      // `reload` intentionally retriggers this focus effect.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [api, reload, locale, session, checked]),
   );
 
-  async function mutate(
-    path: string,
-    method: 'PATCH' | 'DELETE',
-    body?: unknown,
-  ) {
+  async function mutate(path: string, method: 'PATCH' | 'DELETE', body?: unknown) {
     if (busy || !session) return;
 
     setBusy(true);
@@ -86,21 +95,22 @@ export function CartScreen({
     }
   }
 
-  const groups = (cart?.items ?? []).reduce<
-    { id: number; shop: Shop | null; items: CartItem[] }[]
-  >((result, item) => {
-    const shop = item.product?.shop ?? null;
-    const id = shop?.id ?? 0;
-    let group = result.find((entry) => entry.id === id);
+  const groups = (cart?.items ?? []).reduce<{ id: number; shop: Shop | null; items: CartItem[] }[]>(
+    (result, item) => {
+      const shop = item.product?.shop ?? null;
+      const id = shop?.id ?? 0;
+      let group = result.find((entry) => entry.id === id);
 
-    if (!group) {
-      group = { id, shop, items: [] };
-      result.push(group);
-    }
+      if (!group) {
+        group = { id, shop, items: [] };
+        result.push(group);
+      }
 
-    group.items.push(item);
-    return result;
-  }, []);
+      group.items.push(item);
+      return result;
+    },
+    [],
+  );
 
   const direction = locale === 'ar' ? 'row-reverse' : 'row';
   const currency = cart?.currency || 'AED';
@@ -158,9 +168,7 @@ export function CartScreen({
           },
         ]}
       >
-        <Text style={{ color: '#FF9B76', fontSize: 12, fontWeight: '900' }}>
-          murwaj.com
-        </Text>
+        <Text style={{ color: '#FF9B76', fontSize: 12, fontWeight: '900' }}>murwaj.com</Text>
 
         <Text
           style={{
@@ -209,7 +217,7 @@ export function CartScreen({
             label={t('استعادة الدفع', 'Recover checkout')}
             disabled={busy || !checked}
             secondary
-            onPress={() => checkout()}
+            onPress={recoverCheckout}
           />
         </View>
       </View>
@@ -236,9 +244,7 @@ export function CartScreen({
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: colors.primary, fontSize: 34, fontWeight: '900' }}>
-              م
-            </Text>
+            <Text style={{ color: colors.primary, fontSize: 34, fontWeight: '900' }}>م</Text>
           </View>
 
           <Txt title>{t('سلتك بانتظار اختياراتك', 'Your basket is waiting')}</Txt>
@@ -250,10 +256,7 @@ export function CartScreen({
             )}
           </Txt>
 
-          <Button
-            label={t('ابدأ التسوق', 'Start shopping')}
-            onPress={discover}
-          />
+          <Button label={t('ابدأ التسوق', 'Start shopping')} onPress={discover} />
         </View>
       )}
 
@@ -265,6 +268,9 @@ export function CartScreen({
           : t('منتجات غير متاحة', 'Unavailable products');
 
         const hasUnavailableItems = group.items.some((item) => !item.available);
+        const hasUnsupportedWhatsAppShipping = group.items.some(
+          (item) => !isSupportedWhatsAppShippingMethod(item.product?.shipping_method),
+        );
 
         return (
           <View key={group.id} style={{ gap: 11 }}>
@@ -309,10 +315,7 @@ export function CartScreen({
                   : item.product.title
                 : t('منتج لم يعد متاحاً', 'Product no longer available');
 
-              const stockLimit = Math.min(
-                99,
-                item.product?.quantity_in_stock ?? 0,
-              );
+              const stockLimit = Math.min(99, item.product?.quantity_in_stock ?? 0);
 
               return (
                 <View
@@ -527,18 +530,31 @@ export function CartScreen({
                 </View>
               );
             })}
-
-            {group.shop && (
+{group.shop?.whatsapp_enabled && (
               <Button
-                label={t(`الدفع لدى ${shopName}`, `Checkout with ${shopName}`)}
-                disabled={
-                  busy ||
-                  !checked ||
-                  !session?.user.email_verified ||
-                  hasUnavailableItems
-                }
-                onPress={() => checkout(group.shop!.id)}
+                secondary
+                label={t('متابعة الطلب عبر WhatsApp', 'Continue on WhatsApp')}
+                disabled={busy || !checked || hasUnavailableItems || hasUnsupportedWhatsAppShipping}
+                onPress={() => whatsappCheckout(group.shop!.id)}
               />
+            )}
+
+            {group.shop && !group.shop.whatsapp_enabled && (
+              <Txt muted>
+                {t(
+                  'طلبات WhatsApp غير مفعّلة لهذا المتجر حالياً. تواصل مع المتجر قبل إرسال الطلب.',
+                  'WhatsApp ordering is not enabled for this store. Contact the store before sending a request.',
+                )}
+              </Txt>
+            )}
+
+            {group.shop?.whatsapp_enabled && hasUnsupportedWhatsAppShipping && (
+              <Txt muted>
+                {t(
+                  'إحدى طرق الشحن المحددة لهذا المتجر غير مدعومة لطلبات WhatsApp.',
+                  'A shipping method selected for this store is not supported for WhatsApp requests.',
+                )}
+              </Txt>
             )}
 
             {group.shop && hasUnavailableItems && (
@@ -588,28 +604,11 @@ export function CartScreen({
 
           <Txt muted>
             {t(
-              'يؤكد الخادم المبلغ النهائي عند الدفع. تتم عملية دفع مستقلة لكل متجر، ولا نضيف رسوم توصيل أو ضرائب تقديرية هنا.',
-              'The server confirms the final amount at checkout. Each store has a separate checkout; delivery fees and taxes are not estimated here.',
+              'يُرسل طلب كل متجر بشكل مستقل عبر WhatsApp. تُناقش رسوم الشحن مع المتجر، وتبقى سلتك محفوظة حتى تؤكد الطلب معه.',
+              'Each store sends a separate WhatsApp request. Shipping fees are discussed with the store; your basket stays saved until you confirm with the merchant.',
             )}
           </Txt>
-
-          {!session?.user.email_verified && (
-            <View
-              style={{
-                padding: 12,
-                borderRadius: 14,
-                backgroundColor: colors.primarySoft,
-              }}
-            >
-              <Txt muted>
-                {t(
-                  'وثّق بريدك الإلكتروني من صفحة الحساب قبل إتمام الدفع.',
-                  'Verify your email from the account screen before checkout.',
-                )}
-              </Txt>
-            </View>
-          )}
-        </View>
+</View>
       )}
     </View>
   );
@@ -628,27 +627,13 @@ function formatOrderDate(value: string | null, locale: string) {
   }).format(date);
 }
 
-function OrderStatusBadge({
-  value,
-  arabic,
-}: {
-  value: string;
-  arabic: boolean;
-}) {
+function OrderStatusBadge({ value, arabic }: { value: string; arabic: boolean }) {
   const success = ['paid', 'completed', 'fulfilled', 'delivered'].includes(value);
   const danger = ['cancelled', 'expired', 'unpaid', 'failed'].includes(value);
 
-  const background = success
-    ? '#E8F5EE'
-    : danger
-      ? '#FCECEC'
-      : colors.primarySoft;
+  const background = success ? '#E8F5EE' : danger ? '#FCECEC' : colors.primarySoft;
 
-  const foreground = success
-    ? '#23734D'
-    : danger
-      ? colors.red
-      : colors.primary;
+  const foreground = success ? '#23734D' : danger ? colors.red : colors.primary;
 
   return (
     <View
@@ -723,8 +708,8 @@ export function OrdersScreen({
       return () => {
         active = false;
       };
-    // `reload` intentionally retriggers this focus effect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      // `reload` intentionally retriggers this focus effect.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [api, page, reload, locale, session, checked]),
   );
 
@@ -759,10 +744,7 @@ export function OrdersScreen({
 
       {result && (
         <Txt muted>
-          {t(
-            `${result.meta.total} طلب في حسابك`,
-            `${result.meta.total} orders in your account`,
-          )}
+          {t(`${result.meta.total} طلب في حسابك`, `${result.meta.total} orders in your account`)}
         </Txt>
       )}
 
@@ -821,9 +803,7 @@ export function OrdersScreen({
                 {order.shop?.logo_url ? (
                   <Photo uri={order.shop.logo_url} height={49} />
                 ) : (
-                  <Text style={{ color: colors.primary, fontSize: 22, fontWeight: '900' }}>
-                    م
-                  </Text>
+                  <Text style={{ color: colors.primary, fontSize: 22, fontWeight: '900' }}>م</Text>
                 )}
               </View>
             </View>
@@ -851,14 +831,8 @@ export function OrdersScreen({
                 gap: 8,
               }}
             >
-              <OrderStatusBadge
-                value={order.payment_status}
-                arabic={locale === 'ar'}
-              />
-              <OrderStatusBadge
-                value={order.status}
-                arabic={locale === 'ar'}
-              />
+              <OrderStatusBadge value={order.payment_status} arabic={locale === 'ar'} />
+              <OrderStatusBadge value={order.status} arabic={locale === 'ar'} />
             </View>
 
             <View
@@ -915,9 +889,7 @@ export function OrdersScreen({
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: colors.primary, fontSize: 32, fontWeight: '900' }}>
-              م
-            </Text>
+            <Text style={{ color: colors.primary, fontSize: 32, fontWeight: '900' }}>م</Text>
           </View>
 
           <Txt title>{t('لا توجد طلبات حتى الآن', 'No orders yet')}</Txt>
@@ -1023,8 +995,8 @@ export function OrderScreen({ id, recover }: { id: number; recover: () => void }
       return () => {
         active = false;
       };
-    // `reload` intentionally retriggers this focus effect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      // `reload` intentionally retriggers this focus effect.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [api, id, reload, locale, session, checked]),
   );
 
@@ -1108,14 +1080,8 @@ export function OrderScreen({ id, recover }: { id: number; recover: () => void }
                 gap: 8,
               }}
             >
-              <OrderStatusBadge
-                value={order.payment_status}
-                arabic={locale === 'ar'}
-              />
-              <OrderStatusBadge
-                value={order.status}
-                arabic={locale === 'ar'}
-              />
+              <OrderStatusBadge value={order.payment_status} arabic={locale === 'ar'} />
+              <OrderStatusBadge value={order.status} arabic={locale === 'ar'} />
             </View>
 
             <View

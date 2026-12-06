@@ -152,7 +152,7 @@ export class CheckoutJournal {
     if (error instanceof ApiError && this.attempt) {
       if (error.orderId && !this.attempt.orderId) this.attempt.orderId = error.orderId;
       // 422 is a definite server validation rejection; a network/5xx is uncertain.
-      if (creating && error.status === 422 && !this.attempt.orderId) this.attempt.rejected = true;
+      if (creating && !this.attempt.orderId && (error.status === 422 || (error.status === 410 && error.code === 'WHATSAPP_CHECKOUT_REQUIRED'))) this.attempt.rejected = true;
       await this.persist();
     }
   }

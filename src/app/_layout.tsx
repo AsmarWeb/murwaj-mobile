@@ -70,94 +70,94 @@ function Shell() {
         style={{ flex: 1 }}
       >
         {showGlobalChrome && (
-        <View
-          style={{
-            paddingHorizontal: 20,
-            paddingVertical: 13,
-            flexDirection: locale === 'ar' ? 'row-reverse' : 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            borderBottomWidth: 1,
-            borderColor: colors.line,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-            {brandLogoUrl ? (
-              <Image
-                accessibilityLabel={locale === 'ar' ? 'شعار مروج' : 'Murwaj logo'}
-                source={{ uri: brandLogoUrl }}
-                resizeMode="contain"
-                style={{ width: 38, height: 38 }}
-              />
-            ) : null}
-            <Text
-              accessibilityRole="header"
-              style={{ fontSize: 23, fontWeight: '900', color: colors.ink }}
-            >
-              {locale === 'ar'
-                ? mobileConfig?.brand.name_ar ?? 'مُروَّج.كم'
-                : 'murwaj.com'}
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={locale === 'ar' ? 'Switch to English' : 'التبديل للعربية'}
-            onPress={() => setLocale(locale === 'ar' ? 'en' : 'ar')}
-            style={{ padding: 10 }}
-          >
-            <Text style={{ color: colors.green, fontWeight: '700' }}>
-              {locale === 'ar' ? 'EN' : 'عربي'}
-            </Text>
-          </Pressable>
-        </View>
-        )}
-                {showGlobalChrome && (
-          <>
-        {mobileConfig?.promo?.enabled &&
-        (mobileConfig.promo.text[locale] || mobileConfig.promo.text.en || mobileConfig.promo.text.ar) ? (
-          <Pressable
-            accessibilityRole={mobileConfig.promo.url ? 'link' : 'text'}
-            accessibilityLabel={
-              mobileConfig.promo.text[locale] ||
-              mobileConfig.promo.text.en ||
-              mobileConfig.promo.text.ar ||
-              ''
-            }
-            disabled={!mobileConfig.promo.url}
-            onPress={() => {
-              const url = mobileConfig.promo?.url;
-              if (url && /^https:\/\//i.test(url)) {
-                void Linking.openURL(url).catch(() => {});
-              }
-            }}
+          <View
             style={{
-              marginHorizontal: 12,
-              marginTop: 9,
-              marginBottom: 5,
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderRadius: 12,
-              backgroundColor: mobileConfig.promo.background_color,
+              paddingHorizontal: 20,
+              paddingVertical: 13,
+              flexDirection: locale === 'ar' ? 'row-reverse' : 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              borderBottomWidth: 1,
+              borderColor: colors.line,
             }}
           >
-            <Text
-              style={{
-                color: mobileConfig.promo.text_color,
-                textAlign: 'center',
-                writingDirection: locale === 'ar' ? 'rtl' : 'ltr',
-                fontSize: 13,
-                fontWeight: '700',
-              }}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+              {brandLogoUrl ? (
+                <Image
+                  accessibilityLabel={locale === 'ar' ? 'شعار مروج' : 'Murwaj logo'}
+                  source={{ uri: brandLogoUrl }}
+                  resizeMode="contain"
+                  style={{ width: 38, height: 38 }}
+                />
+              ) : null}
+              <Text
+                accessibilityRole="header"
+                style={{ fontSize: 23, fontWeight: '900', color: colors.ink }}
+              >
+                {locale === 'ar' ? (mobileConfig?.brand.name_ar ?? 'مُروَّج.كم') : 'murwaj.com'}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={locale === 'ar' ? 'Switch to English' : 'التبديل للعربية'}
+              onPress={() => setLocale(locale === 'ar' ? 'en' : 'ar')}
+              style={{ padding: 10 }}
             >
-              {mobileConfig.promo.text[locale] ||
-                mobileConfig.promo.text.en ||
-                mobileConfig.promo.text.ar}
-            </Text>
-          </Pressable>
-        ) : null}
+              <Text style={{ color: colors.green, fontWeight: '700' }}>
+                {locale === 'ar' ? 'EN' : 'عربي'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+        {showGlobalChrome && (
+          <>
+            {mobileConfig?.promo?.enabled &&
+            (mobileConfig.promo.text[locale] ||
+              mobileConfig.promo.text.en ||
+              mobileConfig.promo.text.ar) ? (
+              <Pressable
+                accessibilityRole={mobileConfig.promo.url ? 'link' : 'text'}
+                accessibilityLabel={
+                  mobileConfig.promo.text[locale] ||
+                  mobileConfig.promo.text.en ||
+                  mobileConfig.promo.text.ar ||
+                  ''
+                }
+                disabled={!mobileConfig.promo.url}
+                onPress={() => {
+                  const url = mobileConfig.promo?.url;
+                  if (url && /^https:\/\//i.test(url)) {
+                    void Linking.openURL(url).catch(() => {});
+                  }
+                }}
+                style={{
+                  marginHorizontal: 12,
+                  marginTop: 9,
+                  marginBottom: 5,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: 12,
+                  backgroundColor: mobileConfig.promo.background_color,
+                }}
+              >
+                <Text
+                  style={{
+                    color: mobileConfig.promo.text_color,
+                    textAlign: 'center',
+                    writingDirection: locale === 'ar' ? 'rtl' : 'ltr',
+                    fontSize: 13,
+                    fontWeight: '700',
+                  }}
+                >
+                  {mobileConfig.promo.text[locale] ||
+                    mobileConfig.promo.text.en ||
+                    mobileConfig.promo.text.ar}
+                </Text>
+              </Pressable>
+            ) : null}
           </>
         )}
-                {config.problem ? (
+        {config.problem ? (
           <View style={styles.page}>
             <Txt title>{t('إعداد الاتصال', 'Connection setup')}</Txt>
             <Txt>{config.problem}</Txt>
@@ -182,6 +182,7 @@ function Shell() {
             <Stack.Screen name="order/[id]" />
             <Stack.Screen name="checkout/index" />
             <Stack.Screen name="checkout/result" />
+            <Stack.Screen name="whatsapp-checkout" />
             <Stack.Protected guard={!session} redirectTo="/account">
               <Stack.Screen name="login" options={{ headerShown: false }} />
             </Stack.Protected>
