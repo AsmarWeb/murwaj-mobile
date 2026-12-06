@@ -382,6 +382,12 @@ export function Catalog({
                 secondary
               />
             )}
+            {!shops && !shopSlug && !!q && (
+              <Button
+                label={t('لم تجد المنتج؟ انشر طلباً', 'Not listed? Post a request')}
+                onPress={() => router.push({ pathname: '/requests', params: { q } } as never)}
+              />
+            )}
             {shops && verifiedOnly && (
               <Button
                 label={t('عرض جميع المتاجر', 'Show all stores')}

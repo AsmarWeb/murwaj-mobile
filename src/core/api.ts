@@ -86,7 +86,8 @@ export class Api {
       'Accept-Language': locale,
     };
     if (token) headers.Authorization = `Bearer ${token}`;
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    const isMultipartBody = typeof FormData !== 'undefined' && options.body instanceof FormData;
+    if (options.body !== undefined && !isMultipartBody) headers['Content-Type'] = 'application/json';
     if (options.key) headers['Idempotency-Key'] = options.key;
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -97,7 +98,11 @@ export class Api {
       const response = await this.fetcher(`${this.origin}/api/v1${path}`, {
         method: options.method ?? 'GET',
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: options.body === undefined
+          ? undefined
+          : isMultipartBody
+            ? options.body as FormData
+            : JSON.stringify(options.body),
         signal: controller.signal,
         redirect: 'error',
         credentials: 'omit',
