@@ -30,6 +30,8 @@ export type Shop = {
   logo_url?: string | null;
   banner_url?: string | null;
   verified?: boolean;
+  whatsapp_enabled?: boolean;
+  external_payment_url?: string | null;
   listings?: Product[];
 };
 export type Product = {
@@ -82,6 +84,8 @@ export type CartItem = {
     title_ar?: string | null;
     image_url?: string | null;
     quantity_in_stock: number;
+    shipping_method?: string | null;
+    delivery_days?: number | null;
     shop: Shop;
   };
 };
@@ -143,7 +147,6 @@ export type Device = {
   current?: boolean;
   is_current?: boolean;
 };
-
 
 export type MobileHomeCategory = {
   id: number;

@@ -8,9 +8,10 @@ export default function Cart() {
     <Page privatePage>
       <CartScreen
         discover={() => router.navigate('/search')}
+        recoverCheckout={() => router.push('/checkout')}
         product={nav.product}
-        checkout={(shopId) =>
-          router.push({ pathname: '/checkout', params: shopId ? { shopId: String(shopId) } : {} })
+whatsappCheckout={(shopId) =>
+          router.push({ pathname: '/whatsapp-checkout', params: { shopId: String(shopId) } })
         }
       />
     </Page>

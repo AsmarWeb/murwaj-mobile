@@ -9,6 +9,13 @@ import {
   stripeUrl,
   terminal,
 } from '../src/core/api.ts';
+import {
+  buildWhatsAppUrl,
+  isSupportedUaeEmirate,
+  isSupportedWhatsAppShippingMethod,
+  normalizeUaePhoneNumber,
+  requiresWhatsAppDeliveryAddress,
+} from '../src/core/whatsapp.ts';
 import { SessionStore } from '../src/core/session.ts';
 import type { Vault } from '../src/core/session.ts';
 import { CheckoutJournal } from '../src/core/checkout.ts';
@@ -446,5 +453,151 @@ test('oversized UTF-8 recovery payload is rejected before charging', async () =>
   );
   await assert.rejects(j.start({ ...body, address_line: 'ع'.repeat(2000) }));
   assert.equal(calls, 0);
+  assert.equal(j.attempt, null);
+});
+
+test('WhatsApp links use only the fixed wa.me host and encode Arabic message text', () => {
+  const message = 'طلب من مُروَّج.كم & delivery';
+  assert.equal(
+    buildWhatsAppUrl('971501234567', message),
+    `https://wa.me/971501234567?text=${encodeURIComponent(message)}`,
+  );
+  for (const number of [
+    '+971501234567',
+    '971 50 123 4567',
+    '971501234567?text=evil',
+    'https://evil.test/971501234567',
+    '1234567',
+  ])
+    assert.equal(buildWhatsAppUrl(number, message), null);
+  assert.equal(buildWhatsAppUrl('971501234567', '  '), null);
+});
+
+test('UAE buyer phone numbers normalize to the backend international format', () => {
+  const validNumbers = new Map([
+    ['0501234567', '+971501234567'],
+    ['050 123 4567', '+971501234567'],
+    ['٠٥٠١٢٣٤٥٦٧', '+971501234567'],
+    ['+٩٧١ ٥٠ ١٢٣ ٤٥٦٧', '+971501234567'],
+    ['٠٠٩٧١٥٠١٢٣٤٥٦٧', '+971501234567'],
+    ['+971501234567', '+971501234567'],
+    ['+971 50 123 4567', '+971501234567'],
+    ['00971501234567', '+971501234567'],
+    ['971501234567', '+971501234567'],
+    ['021234567', '+97121234567'],
+  ]);
+
+  for (const [input, expected] of validNumbers) {
+    assert.equal(normalizeUaePhoneNumber(input), expected, input);
+  }
+
+  for (const invalid of [
+    '',
+    '1234567',
+    '05012345678',
+    '+12025550123',
+    '+971501234567890',
+    '971501234567?text=invalid',
+    'not-a-phone',
+  ]) {
+    assert.equal(normalizeUaePhoneNumber(invalid), null, invalid);
+  }
+});
+
+test('WhatsApp delivery emirate validation accepts only the seven UAE emirates', () => {
+  for (const emirate of [
+    'abu_dhabi',
+    'dubai',
+    'sharjah',
+    'ajman',
+    'umm_al_quwain',
+    'ras_al_khaimah',
+    'fujairah',
+  ]) {
+    assert.equal(isSupportedUaeEmirate(emirate), true);
+  }
+
+  for (const emirate of ['', 'uae', 'Abu Dhabi', 'invalid', null, undefined]) {
+    assert.equal(isSupportedUaeEmirate(emirate), false);
+  }
+});
+
+test('WhatsApp checkout allows only seller-selected supported shipping and pickup-only needs no address', () => {
+  for (const method of ['Standard Shipping', 'Express Shipping', 'Free Shipping', 'Pickup'])
+    assert.equal(isSupportedWhatsAppShippingMethod(method), true);
+  assert.equal(isSupportedWhatsAppShippingMethod('Raslo'), false);
+  assert.equal(isSupportedWhatsAppShippingMethod('Other'), false);
+  assert.equal(isSupportedWhatsAppShippingMethod(null), false);
+  assert.equal(requiresWhatsAppDeliveryAddress(['Pickup', 'Pickup']), false);
+  assert.equal(requiresWhatsAppDeliveryAddress(['Pickup', 'Free Shipping']), true);
+  assert.equal(requiresWhatsAppDeliveryAddress(['Standard Shipping']), true);
+});
+
+test('WhatsApp inquiry uses its dedicated authenticated endpoint and leaves Stripe checkout separate', async () => {
+  const payload = {
+    shop_id: 2,
+    recipient_name: 'Buyer',
+    recipient_phone: '+971501234567',
+    emirate: 'dubai',
+    city: 'Dubai',
+    area: 'Marina',
+    address_line: 'Street 10',
+    building: 'A',
+    unit: '',
+    landmark: '',
+    map_url: '',
+    delivery_notes: '',
+  };
+  let requestedUrl = '';
+  let requestInit: RequestInit | undefined;
+  const api = client((url, init) => {
+    requestedUrl = url;
+    requestInit = init;
+    return json({
+      data: {
+        shop: { id: 2, name: 'Store' },
+        whatsapp_number: '971501234567',
+        message: 'New shopping request',
+        currency: 'AED',
+        subtotal: '10.00',
+        request_type: 'inquiry_only',
+      },
+    });
+  });
+  const reply = await api.request<{ data: { request_type: string } }>(
+    '/cart/whatsapp-checkout',
+    'secret',
+    'en',
+    { method: 'POST', body: payload },
+  );
+  assert.equal(requestedUrl, `${origin}/api/v1/cart/whatsapp-checkout`);
+  assert.equal((requestInit?.headers as Record<string, string>).Authorization, 'Bearer secret');
+  assert.deepEqual(JSON.parse(String(requestInit?.body)), payload);
+  assert.equal(reply.data.request_type, 'inquiry_only');
+});
+
+
+test('WhatsApp-only rejection marks an uncreated legacy attempt as safely dismissible', async () => {
+  let calls = 0;
+  const v = memory();
+  const j = new CheckoutJournal(
+    client(() => {
+      calls++;
+      return json({
+        message: 'Physical product requests must use WhatsApp.',
+        code: 'WHATSAPP_CHECKOUT_REQUIRED',
+      }, 410);
+    }),
+    v,
+    1,
+    'secret',
+    'en',
+    () => uuid,
+  );
+
+  await assert.rejects(j.start(body));
+  assert.equal(calls, 1);
+  assert.equal(j.attempt?.rejected, true);
+  await j.forgetFinished();
   assert.equal(j.attempt, null);
 });
